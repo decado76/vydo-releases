@@ -47,6 +47,8 @@ $login = @{ username = 'owner'; password = 'smoke-test-only-1' }
 $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 
 if (-not $Url) {
+    # 1.3.4 and earlier could not start where Vydo had never been: their installer needed this folder to exist.
+    if ($Old) { New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\Vydo\server" | Out-Null }
     $v = Install $(if ($Old) { $Old } else { $New })
     Say "installed $v"
     if (-not $Old -and (Get-ItemProperty $run -Name Vydo -ErrorAction SilentlyContinue)) { throw 'Start with Windows was switched on without asking' }
