@@ -1,0 +1,36 @@
+# Installs a release on a clean Windows machine the way a new user would, and plays a file with it.
+# Run it by hand (Actions, Verify release) with a version; it works on a draft release too.
+name: Verify release
+on:
+  workflow_dispatch:
+    inputs:
+      version: { description: "Version, for example 1.3.9", required: true }
+      upgrade_from: { description: "Also test upgrading from this version", required: false, default: "1.3.4" }
+permissions:
+  contents: write   # draft releases are only visible with this; nothing is changed
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { mode: [clean, upgrade] }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download
+        shell: pwsh
+        env: { GH_TOKEN: "${{ github.token }}", V: "${{ inputs.version }}", OLD: "${{ inputs.upgrade_from }}" }
+        run: |
+          if ("$env:V$env:OLD" -notmatch '^[0-9A-Za-z.\-]+$') { throw 'not a version' }
+          gh release download "v$env:V" --repo $env:GITHUB_REPOSITORY --dir new
+          if ('${{ matrix.mode }}' -eq 'upgrade') { gh release download "v$env:OLD" --repo $env:GITHUB_REPOSITORY --dir old --pattern '*Server*Windows*' }
+          foreach ($l in Get-Content new/SHA256SUMS.txt) { $h, $n = $l -split '  ', 2; if ((Get-FileHash "new/$n").Hash.ToLower() -ne $h) { throw "$n does not match" } }
+      - name: FFmpeg
+        run: choco install ffmpeg -y --no-progress
+      - name: Install, set up, scan, play, restart, uninstall
+        shell: pwsh
+        run: ./.github/workflows/smoke.ps1 -New new -Old "${{ matrix.mode == 'upgrade' && 'old' || '' }}" -Version "${{ inputs.version }}"
+      - name: Logs
+        if: failure()
+        shell: pwsh
+        run: Get-ChildItem "$env:TEMP\vydo-server-setup.log", "$env:LOCALAPPDATA\Vydo\server\logs\*" -ErrorAction SilentlyContinue | ForEach-Object { "== $_"; Get-Content $_ -Tail 80 }
