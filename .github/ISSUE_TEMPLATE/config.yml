@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/decado76/vydo-releases/security/advisories/new
+    about: Please report security problems privately, not as an issue.
+  - name: Installation guide
+    url: https://github.com/decado76/vydo-releases/blob/main/docs/INSTALL.md
+    about: Most installation questions are answered here.
